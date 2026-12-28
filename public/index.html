@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f3f2eb">
+  <title>Дашборд жизни</title>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <main class="page">
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow" id="today"></p>
+        <h1 id="dashboard-title">Дашборд жизни</h1>
+      </div>
+      <div class="controls">
+        <button class="button toolbar-icon" type="button" id="fit-layout" aria-label="Уместить на экране" title="Уместить на экране">
+          <svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M1 1h8v6H1zM11 1h4v6h-4zM1 9h4v6H1zM7 9h8v6H7z"/></svg>
+        </button>
+        <div class="controls" id="owner-controls" hidden>
+          <button class="button primary toolbar-icon" type="button" data-open-settings="appearance" aria-label="Настройки" title="Настройки" aria-haspopup="dialog"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M6 0h4v3h2V2h2v2h-1v2h3v4h-3v2h1v2h-2v-1h-2v3H6v-3H4v1H2v-2h1v-2H0V6h3V4H2V2h2v1h2V0z M6 6v4h4V6z"/></svg></button>
+        </div>
+        <button class="button toolbar-icon" type="button" id="fullscreen" aria-label="На весь экран" title="На весь экран" aria-pressed="false" hidden><svg class="pixel-icon fullscreen-enter" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1 1h5v2H3v3H1z M10 1h5v5h-2V3h-3z M1 10h2v3h3v2H1z M13 10h2v5h-5v-2h3z"/></svg><svg class="pixel-icon fullscreen-leave" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 1h2v5H1V4h3z M10 1h2v3h3v2h-5z M1 10h5v5H4v-3H1z M10 10h5v2h-3v3h-2z"/></svg></button>
+        <a class="button primary toolbar-icon" id="screen-settings-link" href="/?settings=appearance" aria-label="Настройки" title="Настройки" hidden><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M6 0h4v3h2V2h2v2h-1v2h3v4h-3v2h1v2h-2v-1h-2v3H6v-3H4v1H2v-2h1v-2H0V6h3V4H2V2h2v1h2V0z M6 6v4h4V6z"/></svg></a>
+      </div>
+    </header>
+
+    <div id="fit-result" hidden><span role="status"></span><button type="button" class="text-button">Отменить</button></div>
+    <p class="notice" id="page-message" role="status">Загрузка дашборда…</p>
+    <p class="notice error" id="page-error" role="alert" hidden></p>
+    <noscript><p class="notice">Для работы дашборда включите JavaScript.</p></noscript>
+
+    <div id="dashboard" hidden>
+      <div class="board" id="board">
+        <section class="panel life" id="life" aria-labelledby="life-title">
+          <div class="panel-heading">
+            <h2 id="life-title">Жизнь в неделях</h2>
+            <p class="label" id="life-age" hidden></p>
+          </div>
+          <div id="life-data" hidden>
+            <p class="life-headline"><span id="life-years"></span> <small id="life-year-unit"></small></p>
+            <p class="note">Популяционная оценка для текущего возраста</p>
+            <dl class="life-countdown" id="life-countdown" role="timer" aria-label="До статистического горизонта" aria-live="off" hidden>
+              <div><dt>дней</dt><dd id="life-days">—</dd></div>
+              <div><dt>часов</dt><dd id="life-hours">—</dd></div>
+              <div><dt>минут</dt><dd id="life-minutes">—</dd></div>
+              <div><dt>секунд</dt><dd id="life-seconds">—</dd></div>
+            </dl>
+            <canvas id="weeks" role="img"></canvas>
+            <div class="legend label" aria-hidden="true">
+              <span><i class="swatch"></i> Прожитые недели</span>
+              <span><i class="swatch future"></i> Статистический горизонт</span>
+            </div>
+            <p class="note" id="life-source"><span id="life-source-info"></span><a id="life-source-link" target="_blank" rel="noopener noreferrer">Таблицы ООН</a></p>
+          </div>
+          <div class="empty-state" id="life-empty" hidden>
+            <p>Оценка продолжительности жизни пока недоступна.</p>
+            <button class="text-button owner-action" type="button" data-open-settings="profile">Открыть профиль</button>
+          </div>
+        </section>
+
+        <div class="stack" id="stack">
+          <section class="panel" id="channels" aria-labelledby="channels-title">
+            <div class="panel-heading section-top">
+              <h2 id="channels-title">Каналы</h2>
+              <button class="text-button owner-action" type="button" id="refresh" hidden>Обновить</button>
+            </div>
+            <p class="note" id="channel-check" hidden></p>
+            <div id="channel-list" class="channel-list"></div>
+            <div class="empty-state" id="channels-empty" hidden>
+              <p>Каналы пока не добавлены.</p>
+              <button class="text-button owner-action" type="button" data-open-settings="channels">Добавить канал</button>
+            </div>
+          </section>
+
+          <section class="panel" id="income" aria-labelledby="income-title">
+            <div class="panel-heading">
+              <h2 id="income-title">Доход</h2>
+              <p class="label" id="income-file" hidden></p>
+            </div>
+            <div id="income-groups"></div>
+            <div class="empty-state" id="income-empty" hidden>
+              <p>Данные о доходах пока не загружены.</p>
+              <button class="text-button owner-action" type="button" data-open-settings="income">Импортировать файл</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div id="counters">
+        <div class="counter-blocks" id="counter-list"></div>
+      </div>
+
+      <section class="panel" id="photos" aria-labelledby="photos-title">
+        <h2 id="photos-title">Фотографии</h2>
+        <div class="photo-frame">
+          <img id="photo-slide" alt="Фотография из выбранной папки" hidden>
+          <div id="photo-empty">
+            <p class="note" id="photo-note">Папка не выбрана</p>
+            <button type="button" class="text-button owner-action" data-open-settings="dashboard">Выбрать папку</button>
+          </div>
+        </div>
+      </section>
+      <section class="panel" id="clock" aria-labelledby="clock-title">
+        <h2 id="clock-title">Часы</h2>
+        <div class="clock-face">
+          <time id="clock-time" aria-live="off"><span id="clock-main"></span><span id="clock-seconds"></span></time>
+          <div class="clock-track"><div id="clock-progress"></div></div>
+          <p id="clock-day"></p>
+        </div>
+      </section>
+      <section class="panel" id="weather"><h2>Погода</h2><div id="weather-data" class="feed">Загрузка…</div></section>
+      <section class="panel" id="sun"><h2>Световой день</h2><div id="sun-data" class="feed">Загрузка…</div></section>
+      <section class="panel" id="news"><h2>Новости</h2><div id="news-data" class="feed">Загрузка…</div></section>
+      <section class="panel" id="videos"><h2>Последние видео</h2><div id="videos-data" class="feed">Загрузка…</div></section>
+      <section class="panel" id="pet"><h2>Питомец</h2>
+        <button type="button" id="pet-stage" title="Погладить кота" aria-label="Погладить кота">
+          <span class="pet-walk"><span class="pet-heart">♥</span><canvas width="24" height="18" id="pet-cat"></canvas></span>
+        </button>
+      </section>
+      <section class="panel" id="memories"><h2>В этот день <span id="memory-year"></span></h2>
+        <div class="photo-frame"><img id="memory-slide" alt="Воспоминание" hidden>
+          <div id="memory-empty"><p class="note" id="memory-note"></p>
+          <button type="button" class="text-button owner-action" data-open-settings="dashboard">Папка фоторамки</button></div>
+        </div>
+      </section>
+      <section class="panel custom" id="calendar" aria-labelledby="calendar-title">
+        <h2 id="calendar-title">Google Календарь</h2>
+        <div id="agenda-periods" role="group" aria-label="Период календаря"></div>
+        <div id="agenda-list"></div>
+        <button type="button" class="text-button owner-action" data-open-settings="dashboard" id="agenda-connect">Подключить календарь</button>
+      </section>
+
+      <section class="panel custom" id="metrics" aria-labelledby="metrics-title">
+        <h2 id="metrics-title">Мои показатели</h2>
+        <div class="metrics" id="metric-list"></div>
+        <div class="empty-state" id="metrics-empty" hidden>
+          <p>Показатели пока не добавлены.</p>
+          <button class="text-button owner-action" type="button" data-open-settings="dashboard">Добавить показатель</button>
+        </div>
+      </section>
+
+      <p class="notice" id="all-hidden" hidden>Все разделы скрыты. <button class="text-button owner-action" type="button" data-open-settings="dashboard">Настроить видимость</button></p>
+      <footer class="note" id="refresh-label"></footer>
+    </div>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="dialog-heading">
+      <h2 id="settings-title">Настройки</h2>
+      <button class="button icon-button" type="button" id="close-settings" aria-label="Закрыть настройки">×</button>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Разделы настроек">
+      <button type="button" role="tab" id="tab-profile" aria-controls="settings-profile" aria-selected="true">Профиль</button>
+      <button type="button" role="tab" id="tab-channels" aria-controls="settings-channels" aria-selected="false" tabindex="-1">Каналы</button>
+      <button type="button" role="tab" id="tab-income" aria-controls="settings-income" aria-selected="false" tabindex="-1">Доход</button>
+      <button type="button" role="tab" id="tab-dashboard" aria-controls="settings-dashboard" aria-selected="false" tabindex="-1">Дашборд</button>
+      <button type="button" role="tab" id="tab-appearance" aria-controls="settings-appearance" aria-selected="false" tabindex="-1">Оформление</button>
+    </div>
+    <div class="dialog-messages">
+      <p class="notice" id="settings-message" role="status" hidden></p>
+      <p class="notice error" id="settings-error" role="alert" hidden></p>
+    </div>
+    <div class="dialog-body">
+      <form id="settings-form" novalidate>
+        <section class="tab-panel" id="settings-profile" role="tabpanel" aria-labelledby="tab-profile">
+          <div class="form-grid">
+            <label>Дата рождения<input name="birthDate" type="date"></label>
+            <label>Страна<select name="country"></select></label>
+            <label>Пол для статистической оценки
+              <select name="sex">
+                <option value="both">Оба пола</option>
+                <option value="male">Мужской</option>
+                <option value="female">Женский</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="settings-channels" role="tabpanel" aria-labelledby="tab-channels" hidden>
+          <div class="settings-block">
+            <h3>Источники</h3>
+            <div id="channel-fields" class="settings-rows"></div>
+            <button type="button" class="button" id="add-channel">Добавить канал</button>
+          </div>
+          <div class="settings-block">
+            <h3>Доступ к статистике</h3>
+            <p class="note">Без ключей YouTube по @имени или ID обновляется через <a href="https://socialcounts.org" target="_blank" rel="noopener noreferrer">SocialCounts</a>, а число подписчиков Telegram читается с публичной страницы канала на t.me.</p>
+            <div class="form-grid">
+              <div class="credential-field">
+                <label>Ключ YouTube Data API (необязательно)<input name="youtube" type="password" autocomplete="new-password" spellcheck="false"></label>
+                <label class="check" id="remove-youtube-label" hidden><input name="removeYoutube" type="checkbox">Удалить сохранённый ключ</label>
+              </div>
+              <div class="credential-field">
+                <label>Токен Telegram-бота (необязательно)<input name="telegram" type="password" autocomplete="new-password" spellcheck="false"></label>
+                <label class="check" id="remove-telegram-label" hidden><input name="removeTelegram" type="checkbox">Удалить сохранённый токен</label>
+              </div>
+            </div>
+            <p class="note">При подключении YouTube действуют <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">условия YouTube</a> и <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">политика Google</a>.</p>
+          </div>
+          <div class="settings-block">
+            <label class="interval-field">Интервал обновления, мин<input name="intervalMinutes" type="number" min="1" max="1440" step="1" required></label>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="settings-income" role="tabpanel" aria-labelledby="tab-income" hidden>
+          <div class="settings-block">
+            <p class="note" id="current-income"></p>
+            <div class="drop-zone" id="income-drop">
+              <label for="income-upload">Файл доходов</label>
+              <input id="income-upload" type="file" accept=".xlsx,.csv" aria-describedby="income-drop-hint">
+              <p class="note" id="income-drop-hint">Выберите или перетащите файл CSV или XLSX.</p>
+            </div>
+            <button class="text-button danger" type="button" id="delete-income" hidden>Удалить импорт</button>
+            <div id="income-confirm" class="confirm" hidden>
+              <p>Удалить сводку доходов из дашборда?</p>
+              <div class="controls">
+                <button class="button" type="button" id="cancel-delete-income">Отмена</button>
+                <button class="button danger" type="button" id="confirm-delete-income">Удалить сводку</button>
+              </div>
+            </div>
+          </div>
+          <div class="settings-block" id="income-preview" hidden>
+            <h3>Предпросмотр</h3>
+            <label class="sheet-field" id="income-sheet-field">Лист<select id="income-sheet"></select></label>
+            <p class="note" id="income-rows"></p>
+            <div class="preview-table" id="preview-table" role="region" aria-label="Первые строки файла" tabindex="0"></div>
+            <div class="form-grid">
+              <label>Столбец даты<select id="income-date"></select></label>
+              <label>Столбец суммы<select id="income-amount"></select></label>
+              <label>Столбец валюты<select id="income-currency"></select></label>
+              <label>Валюта по умолчанию<input id="default-currency" type="text" maxlength="3" placeholder="RUB" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+              <label>Десятичный разделитель
+                <select id="income-number-format">
+                  <option value="auto">Автоматически</option>
+                  <option value="dot">Точка</option>
+                  <option value="comma">Запятая</option>
+                </select>
+              </label>
+            </div>
+            <button class="button primary" id="import-income" type="button">Заменить сводку доходов</button>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="settings-dashboard" role="tabpanel" aria-labelledby="tab-dashboard" hidden>
+          <div class="settings-block">
+            <h3>Фотографии</h3>
+            <div class="form-grid">
+              <label>Папка на компьютере с дашбордом
+                <input name="photoFolder" type="text" placeholder="Полный путь к папке" autocomplete="off">
+              </label>
+              <label>Смена фото, секунд
+                <input name="photoSeconds" type="number" min="5" max="86400" step="1" required>
+              </label>
+            </div>
+            <button type="button" class="text-button" id="browse-photos">Обзор папок</button>
+            <div id="photo-browser" hidden></div>
+            <p class="note">JPG, PNG, WebP и AVIF до 32 МБ. Фотографии из всех вложенных папок включаются автоматически. Чтобы отключить показ, очисти путь и сохрани.</p>
+          </div>
+          <div class="settings-block">
+            <h3>Погода, световой день и RSS</h3>
+            <div class="form-grid">
+              <label>Город<input name="city" maxlength="80" required></label>
+              <label>Источник новостей<select name="rss"><option value="habr">Хабр</option><option value="lenta">Лента.ру</option><option value="kommersant">Коммерсантъ</option></select></label>
+            </div>
+            <p class="note">«В этот день» использует папку фоторамки и дату съёмки. Если её нет, берётся дата изменения файла.</p>
+          </div>
+          <div class="settings-block">
+            <h3>Google Календарь</h3>
+            <label>Публичная ссылка или ID календаря
+              <input name="calendarId" type="text" autocomplete="off" placeholder="calendar.google.com/calendar/embed?src=…">
+            </label>
+            <label>Секретная ссылка iCal для личного календаря
+              <input name="calendarIcs" type="password" autocomplete="new-password">
+            </label>
+            <label>API-ключ Google Calendar (необязательно)
+              <input name="calendarKey" type="password" autocomplete="new-password">
+            </label>
+            <p class="note">Для личного календаря открой Google Календарь → Настройки → нужный календарь → Интеграция календаря. Вставь «Секретный адрес в формате iCal» во второе поле. Он заменит текущее подключение. Не передавай его другим людям. Для публичного календаря достаточно ссылки или ID. Чтобы отключить календарь, очисти поля и сохрани.</p>
+          </div>
+          <div class="settings-block">
+            <h3>Видимость разделов</h3>
+            <div class="visibility-grid" id="visibility-fields" role="group" aria-label="Видимость на дашборде и в режиме экрана"></div>
+          </div>
+          <div class="settings-block">
+            <h3>Мои показатели</h3>
+            <div id="metric-fields" class="settings-rows"></div>
+            <button type="button" class="button" id="add-metric">Добавить показатель</button>
+          </div>
+          <div class="settings-block">
+            <h3>Просмотр на других устройствах</h3>
+            <p class="note" id="lan-note"></p>
+            <div class="screen-urls" id="screen-urls"></div>
+          </div>
+        </section>
+      </form>
+      <section class="tab-panel" id="settings-appearance" role="tabpanel" aria-labelledby="tab-appearance" hidden>
+        <div class="settings-block">
+          <h3>Заголовок дашборда</h3>
+          <p class="note">Введи свой текст или выбери мотивирующую фразу. Заголовок сохраняется для всех экранов.</p>
+          <form id="title-form" class="title-form">
+            <label for="title-preset">Готовые фразы</label>
+            <select id="title-preset"></select>
+            <label for="dashboard-title-input">Свой заголовок</label>
+            <input id="dashboard-title-input" type="text" maxlength="120" required placeholder="Дашборд жизни" autocomplete="off">
+            <details class="phrase-details" id="phrase-details">
+              <summary>Редактировать список фраз</summary>
+            <fieldset class="phrase-editor" id="phrase-editor">
+              <legend>Мои мотивирующие фразы</legend>
+              <p class="note">Редактируй фразы, добавляй свои и удаляй ненужные. До 50 фраз, каждая — до 120 символов.</p>
+              <div id="phrase-list" class="phrase-list"></div>
+              <div class="controls">
+                <button class="button" id="add-phrase" type="button">Добавить фразу</button>
+                <button class="button" id="reset-phrases" type="button">Вернуть стандартные фразы</button>
+              </div>
+            </fieldset>
+            </details>
+            <label for="title-rotation-interval">Автоматическая смена фраз</label>
+            <select id="title-rotation-interval"></select>
+            <p class="note">Автосмена использует твой список по порядку. Пустой список выключает автосмену. После изменения списка цикл начинается с первой фразы.</p>
+            <button class="button primary" id="save-title" type="submit">Сохранить заголовок и фразы</button>
+            <p class="notice" id="title-status" role="status" hidden></p>
+            <p class="notice error" id="title-error" role="alert" hidden></p>
+          </form>
+        </div>
+        <div class="settings-block">
+        <h3>Тема и экран</h3>
+        <p class="note appearance-hint">Изменения применяются сразу и сохраняются в этом браузере.</p>
+          <div class="appearance-fields">
+            <label for="theme-select">Тема</label>
+            <select id="theme-select">
+              <option value="light">Светлая</option><option value="dark">Тёмная</option>
+              <option value="cyberpunk">Киберпанк</option><option value="neon">Неон</option>
+              <option value="matrix">Матрица</option><option value="contrast">Монохромный контраст</option>
+            </select>
+            <label for="display-format">Формат экрана</label>
+            <select id="display-format">
+              <option value="auto">Автоматически</option><option value="4:3">4:3</option>
+              <option value="5:4">5:4</option><option value="16:9">16:9</option><option value="21:9">21:9</option>
+            </select>
+            <label for="display-resolution">Разрешение макета</label>
+            <select id="display-resolution"></select>
+            <p class="note">Тяни за правые углы блоков, чтобы изменить масштаб. Двойной щелчок по углу — сброс.</p>
+            <p class="note">Тяни за ручку ⠿ сверху блока. Сетка — 16 пикселей; блоки занимают ближайшее свободное место с промежутком 16 пикселей. Положение сохраняется автоматически.</p>
+            <button class="button" id="reset-layout" type="button">Сбросить размеры блоков</button>
+            <button class="button" id="reset-positions" type="button">Сбросить расположение блоков</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="modal-actions">
+      <button class="button" type="button" id="cancel-settings">Закрыть</button>
+      <button class="button primary" type="submit" form="settings-form" id="save-settings" disabled>Сохранить настройки</button>
+    </div>
+  </dialog>
+</body>
+</html>

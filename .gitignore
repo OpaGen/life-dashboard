@@ -1,0 +1,11 @@
+/node_modules/
+/.npm-cache/
+/.env
+/.env.*
+!/.env.example
+*.sqlite
+*.sqlite-*
+*.log
+
+/Макет.html
+/docs/superpowers/
