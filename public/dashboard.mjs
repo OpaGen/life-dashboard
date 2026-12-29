@@ -88,7 +88,7 @@ function renderChannels(channels) {
       source.append(' · ', link);
     }
     details.append(node('p', 'channel-name', channel.name || channel.source), source);
-    if (channel.status) details.append(node('p', 'label channel-status', channel.status));
+    if (channel.status) details.append(node('p', 'label channel-status', channel.status + (channel.updatedAt ? ' Данные от ' + dateTime(channel.updatedAt) : '')));
 
     const counts = node('dl', 'counts');
     const values = [[channel.subscribers, 'подписчиков', channel.subscribersDelta]];

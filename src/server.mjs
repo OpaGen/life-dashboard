@@ -226,6 +226,14 @@ export function createDashboard({ dataPath, lan = false, port = 8787, now = () =
     timer.unref();
   }
 
+  // Timers may resume late after the host wakes up.
+  function dashboardSnapshot(state,date,screen=false) {
+    if (started && !closing && !activeRefresh && state.channels.length &&
+        date.getTime()>=refreshRetryAt && state.lastRefreshAt &&
+        date.getTime()>=Date.parse(state.lastRefreshAt)+state.intervalMinutes*minute) schedule();
+    return response(200,dashboard(state,date,screen));
+  }
+
   async function refresh() {
     if (activeRefresh) return activeRefresh;
     clearTimeout(timer);
@@ -291,7 +299,7 @@ export function createDashboard({ dataPath, lan = false, port = 8787, now = () =
         if (path === '/api/screen/calendar') {
           return response(200, {calendar:state.screenVisibility.calendar ? await readCalendar(state.calendar,date) : null});
         }
-        return response(200, dashboard(state, date, true));
+        return dashboardSnapshot(state,date,true);
       }
       if (!owner) return response(403, { error: 'Открой эту страницу на компьютере, где запущен дашборд.' });
 
@@ -309,7 +317,7 @@ export function createDashboard({ dataPath, lan = false, port = 8787, now = () =
         const state = currentState(date);
         return response(200, {calendar:state.visibility.calendar === false ? null : await readCalendar(state.calendar,date)});
       }
-      if (method === 'GET' && path === '/api/dashboard') return response(200, dashboard(currentState(date), date));
+      if (method === 'GET' && path === '/api/dashboard') return dashboardSnapshot(currentState(date),date);
       if (method === 'GET' && path === '/api/settings') return response(200, settingsView(currentState(date)));
       if (method === 'PUT' && path === '/api/title') {
         const input = await bodyFrom(request, inputLimit);

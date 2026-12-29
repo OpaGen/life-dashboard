@@ -17,20 +17,25 @@ const xml = new XMLParser({ignoreAttributes:false,parseTagValue:false});
 const array = value => value == null ? [] : [value].flat();
 const numeric = value => /^\d+$/.test(value) ? Number(value) : null;
 
-export function makeFeeds(fetcher,remember=()=>{}) {
+export function makeFeeds(fetcher,remember=()=>{},clock=Date.now) {
   const cache = new Map();
   function cached(key,minutes,load) {
     const hit = cache.get(key);
-    if (hit?.until>Date.now()) return hit.value;
+    if (hit?.until>clock()) return hit.value;
     if (cache.size>100) cache.delete(cache.keys().next().value);
-    const record = {until:Date.now()+minutes*60000};
+    const record = {until:clock()+minutes*60000};
     record.value = load().then(value=>{
+      if (key.startsWith('weather:')) {
+        const midnight=value.days?.[1]?.time*1000;
+        if (midnight>clock()) record.until=midnight;
+        else record.until=clock()+15*60000;
+      }
       record.last=value;
-      record.at=Date.now();
+      record.at=clock();
       return value;
     }).catch(()=>{
-      record.until=Date.now()+60000;
-      if (key.startsWith('video:') && hit?.last && Date.now()-hit.at<86400000) {
+      record.until=clock()+60000;
+      if (key.startsWith('video:') && hit?.last && clock()-hit.at<86400000) {
         record.last=hit.last;
         record.at=hit.at;
         return {...hit.last,stale:true};
@@ -51,7 +56,7 @@ export function makeFeeds(fetcher,remember=()=>{}) {
     return xml.parse(text);
   }
   function forecast(city) {
-    return cached('weather:'+city,15,async()=>{
+    return cached('weather:'+city,1440,async()=>{
       const query = new URLSearchParams({name:city,count:'1',language:'ru'});
       const geo = await (await request('https://geocoding-api.open-meteo.com/v1/search?'+query)).json();
       const place = geo.results?.[0];
@@ -59,17 +64,17 @@ export function makeFeeds(fetcher,remember=()=>{}) {
       const params = new URLSearchParams({
         latitude:place.latitude, longitude:place.longitude,timezone:'auto',forecast_days:'2',timeformat:'unixtime',
         current:'temperature_2m,apparent_temperature,weather_code,wind_speed_10m',
-        hourly:'temperature_2m,precipitation_probability',daily:'sunrise,sunset',wind_speed_unit:'ms'
+        hourly:'temperature_2m,precipitation_probability,apparent_temperature,weather_code,wind_speed_10m',daily:'sunrise,sunset',wind_speed_unit:'ms'
       });
       const data = await (await request('https://api.open-meteo.com/v1/forecast?'+params)).json();
       const {current,hourly,daily,timezone}=data;
       return {city:place.name,timezone,current,
         days:daily.time.map((time,i)=>({time,rise:daily.sunrise[i],set:daily.sunset[i]})),
-        hours:hourly.time.map((time,i)=>({time,temp:hourly.temperature_2m[i],rain:hourly.precipitation_probability[i]}))};
+        hours:hourly.time.map((time,i)=>({time,temp:hourly.temperature_2m[i],rain:hourly.precipitation_probability[i],code:hourly.weather_code?.[i],apparent:hourly.apparent_temperature?.[i],wind:hourly.wind_speed_10m?.[i]}))};
     });
   }
   function news(source) {
-    return cached('rss:'+source,10,async()=>{
+    return cached('rss:'+source,15,async()=>{
       const data = await feed(sources[source]);
       return array(data.rss.channel.item).flatMap(item=>{
         if (typeof item.title!=='string' || typeof item.link!=='string' || !/^https?:\/\//i.test(item.link)) return [];
@@ -98,7 +103,7 @@ export function makeFeeds(fetcher,remember=()=>{}) {
         video={id:entry['yt:videoId'],title:entry.title,date:entry.published,
           views:numeric(stats?.['media:statistics']?.['@_views']),ratings:numeric(stats?.['media:starRating']?.['@_count'])};
       } catch {
-        if (saved && Date.now()-saved.time<86400000) {
+        if (saved && clock()-saved.time<86400000) {
           video={id:saved.id,title:saved.title,stale:true};
         } else {
         if (!key) throw new Error();
@@ -108,7 +113,7 @@ export function makeFeeds(fetcher,remember=()=>{}) {
         }
       }
       if (!/^[\w-]{11}$/.test(video.id)) throw new Error();
-      if (!video.stale) remember(channelId,{id:video.id,title:video.title,time:Date.now()});
+      if (!video.stale) remember(channelId,{id:video.id,title:video.title,time:clock()});
       if (key) {
         try {
           const result=await (await request('https://www.googleapis.com/youtube/v3/videos?part=statistics&id='+video.id,key)).json();

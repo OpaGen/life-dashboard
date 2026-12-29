@@ -27,7 +27,7 @@ export async function api(path, {method = 'GET', body, token} = {}) {
   let response;
   try {
     response = await fetch(path, {
-      method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store',
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(method==='GET' ? 55000 : 180000),
     });
   } catch {
     throw new Error('Связь с сервером потеряна.');

@@ -1,3 +1,4 @@
+import {refreshReason} from './refresh.mjs';
 import {mountFeeds,mountPet} from './feeds.mjs';
 import {mountPhotos,tickClock} from './widgets.mjs';
 import {mountAgenda} from './agenda.mjs';
@@ -38,7 +39,7 @@ const counters = createCounters(
 );
 
 const settings = readOnly ? null : mountSettings({
-  onSaved: () => void loadDashboard(),
+  onSaved: () => void loadDashboard(true),
   onIncomeChange: () => void loadDashboard(),
   getIncome: () => data?.income,
 });
@@ -57,7 +58,9 @@ function accept(next, counterRevision) {
   message(pageMessage);
 }
 
-async function loadDashboard() {
+let agendaDue=0;
+let agendaRead=0;
+async function loadDashboard(force=false) {
   const currentRead = ++lastRead;
   const counterRevision = counters.revision;
   const token = readOnly ? location.hash.slice(1) : '';
@@ -70,13 +73,16 @@ async function loadDashboard() {
     const next = await api(readOnly ? '/api/screen' : '/api/dashboard', {token});
     if (currentRead !== lastRead) return;
     accept(next, counterRevision);
-    feeds(next.visibility,token);
-    if (next.visibility.calendar) {
+    feeds(next.visibility,token,force);
+    if (!next.visibility.calendar) {agendaDue=0;agendaRead++;}
+    else if (force || Date.now()>=agendaDue) {
+      const request=++agendaRead;
+      agendaDue=Date.now()+60000;
       try {
         const result = await api(readOnly ? "/api/screen/calendar" : "/api/calendar", {token});
-        if (currentRead === lastRead) agenda(result.calendar);
+        if (request === agendaRead) agenda(result.calendar);
       } catch {
-        if (currentRead === lastRead) agenda({error:"Календарь временно недоступен."});
+        if (request === agendaRead) agenda({error:"Календарь временно недоступен."});
       }
     }
   } catch (error) {
@@ -127,7 +133,7 @@ if (readOnly) {
     data = null;
     dashboard.hidden = true;
     message(pageMessage, 'Загрузка дашборда…');
-    void loadDashboard();
+    void loadDashboard(true);
   });
 } else {
   $('#owner-controls').hidden = false;
@@ -176,6 +182,29 @@ document.addEventListener('dashboard-theme-change', () => {
   if (data) view.renderDashboard(data);
 });
 void loadDashboard();
-window.setInterval(() => { if (!document.hidden) {view.tickCountdown(); tickTitle(); tickClock();} }, 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) {view.tickCountdown(); tickTitle(); tickClock();} });
-window.setInterval(() => { if (!manualRefresh) void loadDashboard(); }, 15_000);
+let lastTick=Date.now();
+let lastPoll=lastTick;
+function tick(resume=false) {
+  if (document.hidden) return;
+  const now=Date.now();
+  const reason=refreshReason(lastTick,now);
+  lastTick=now;
+  view.tickCountdown();
+  tickTitle();
+  tickClock();
+  if (resume || reason) {
+    setText($('#today'),date.format(new Date(now)));
+    if (data) {
+      photos(data.photos,true);
+      memories(data.memories,true);
+    }
+    lastPoll=now;
+    void loadDashboard(true);
+  } else if (!manualRefresh && now-lastPoll>=15000) {
+    lastPoll=now;
+    void loadDashboard();
+  }
+}
+window.setInterval(tick,1000);
+document.addEventListener('visibilitychange',()=>tick(true));
+window.addEventListener('pageshow',event=>{if (event.persisted) tick(true);});

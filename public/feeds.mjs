@@ -1,3 +1,4 @@
+import {weatherAt} from './refresh.mjs';
 import {$,api,node,number} from './ui.mjs';
 
 function link(url,title) {
@@ -65,7 +66,8 @@ function renderWeather(data) {
     return;
   }
   const now=Date.now()/1000;
-  const {city,timezone,current,days,hours}=data;
+  const {city,timezone,days,hours}=data;
+  const current=weatherAt(data,now);
   const format=new Intl.DateTimeFormat('ru-RU',{timeZone:timezone,hour:'2-digit',minute:'2-digit'});
   const time=ts=>format.format(ts*1000);
   const strip=node('div','hour-strip');
@@ -77,7 +79,7 @@ function renderWeather(data) {
   const source=link('https://open-meteo.com/','Open-Meteo');
   const foot=node('p','note','Вероятность осадков · ');
   foot.append(source);
-  weather.replaceChildren(node('strong','',city+' · '+condition(current.weather_code)),node('div','weather-temp',temp(current.temperature_2m)),
+  weather.replaceChildren(node('strong','',city+' · '+condition(current.weather_code)+' · '+time(current.time)),node('div','weather-temp',temp(current.temperature_2m)),
     node('p','note','Ощущается как '+temp(current.apparent_temperature)+' · '+Math.round(current.wind_speed_10m)+' м/с'),strip,foot);
   const day=days.filter(d=>d.time<=now).at(-1) || days[0];
   if (!day?.rise || !day.set) {sun.textContent='Нет данных о восходе и закате.';return;}
@@ -95,9 +97,13 @@ function renderWeather(data) {
 }
 
 export function mountFeeds(readOnly) {
-  let sequence=0;
+  let sequence=0, nextRequest=0, scope;
   const previous={};
-  return (visibility,token)=>{
+  return (visibility,token,force=false)=>{
+    const key=JSON.stringify([visibility,token]);
+    if (!force && scope===key && Date.now()<nextRequest) return;
+    scope=key;
+    nextRequest=(Math.floor(Date.now()/60000)+1)*60000;
     const id=++sequence;
     for(const [kind,render] of Object.entries({weather:renderWeather,news:renderNews,videos:renderVideos})) {
       if (!visibility[kind] && !(kind==='weather' && visibility.sun)) continue;

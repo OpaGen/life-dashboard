@@ -16,10 +16,10 @@ export function mountPhotos(readOnly,memory=false) {
   const note = $(`#${prefix}-note`);
   let slide = $(`#${prefix}-slide`);
   let signature, timer, controller;
-  return config => {
+  return (config,force=false) => {
     const token = readOnly ? location.hash.slice(1) : '';
-    const key = JSON.stringify([config,token]);
-    if (key===signature) return;
+    const key = JSON.stringify([config,token,memory ? new Date().toDateString() : null]);
+    if (!force && key===signature) return;
     signature = key;
     if (memory) setText($('#memory-year'),'');
     controller?.abort();
@@ -34,9 +34,11 @@ export function mountPhotos(readOnly,memory=false) {
     const {signal} = controller;
     async function next() {
       let url;
+      let delay=config.seconds*1000;
+      if (document.hidden) return;
       try {
         const response = await fetch((readOnly ? '/api/screen/' : '/api/')+endpoint,{
-          signal,cache:'no-store',headers:token ? {Authorization:'Bearer '+token} : {}
+          signal:AbortSignal.any([signal,AbortSignal.timeout(90000)]),cache:'no-store',headers:token ? {Authorization:'Bearer '+token} : {}
         });
         if (!response.ok) throw new Error(String(response.status));
         url = URL.createObjectURL(await response.blob());
@@ -52,9 +54,10 @@ export function mountPhotos(readOnly,memory=false) {
         if (old.src) URL.revokeObjectURL(old.src);
         url = null;
         empty.hidden = true;
-        if (memory) setText($('#memory-year'),response.headers.get('X-Memory-Year') || '');
+        if (memory) setText($('#memory-year'),new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long'})+' '+(response.headers.get('X-Memory-Year') || ''));
       } catch (error) {
         if (!signal.aborted) {
+          delay=memory && error.message==='404' ? 900000 : 60000;
           empty.hidden = false;
           slide.hidden = true;
           if (memory) setText($('#memory-year'),'');
@@ -62,7 +65,7 @@ export function mountPhotos(readOnly,memory=false) {
         }
       } finally {
         if (url) URL.revokeObjectURL(url);
-        if (!signal.aborted) timer = setTimeout(next,config.seconds*1000);
+        if (!signal.aborted) timer = setTimeout(next,delay);
       }
     }
     void next();
