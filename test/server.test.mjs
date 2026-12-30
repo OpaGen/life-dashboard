@@ -421,3 +421,20 @@ test('photo frame accepts nested-only collections, skips loops and detects new f
   writeFileSync(join(folder,'pic.JPG'),'root');
   assert.equal((await read(config)).body.toString(),'root');
 });
+
+test('channel polling backs off on network loss and resumes normal cadence after recovery',async t=>{
+  const {createDashboard}=await import('../src/server.mjs');
+  let offline=true;
+  const app=createDashboard({dataPath:':memory:',fetcher:async()=>{
+    if(offline) throw new TypeError('connection reset');
+    return Response.json({items:[{snippet:{title:'Demo'},statistics:{subscriberCount:'7',viewCount:'75'}}]});
+  }});
+  t.after(()=>app.close());
+  await request(app,'PUT','/api/settings',{...base,channels:[{platform:'youtube',source:'@demo',name:''}],credentials:{youtube:'test-key'}});
+  for(const minutes of [1,2,4,5,5,60]){
+    offline=minutes!==60;
+    const {body}=await request(app,'POST','/api/refresh',{});
+    assert.equal(Date.parse(body.nextRefreshAt)-Date.parse(body.lastRefreshAt),minutes*60000);
+    if(!offline) assert.equal(body.channels[0].subscribers,7);
+  }
+});

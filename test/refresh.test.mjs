@@ -52,3 +52,49 @@ test('memories replace yesterday at midnight even while the folder cache is fres
     assert.equal(result.body.toString(),String(now.getDate()));
   }
 });
+
+test('EXIF option cache has one key across 48 hours of repeated scans',async t=>{
+  const {default:exifr}=await import('exifr');
+  const parse=t.mock.method(exifr,'parse',async()=>null);
+  const folder=await mkdtemp(join(tmpdir(),'memory-cache-'));
+  t.after(()=>rm(folder,{recursive:true,force:true}));
+  for(const name of ['a.jpg','b.jpg']) await writeFile(join(folder,name),'photo');
+  const read=memoryReader();
+  for(let i=0;i<192;i++) await read({folder},new Date(2026,0,1,0,i*15));
+  assert.ok(parse.mock.callCount()>=192);
+  assert.equal(new Set(parse.mock.calls.map(c=>c.arguments[1])).size,1);
+});
+
+test('calendar uses a bounded backup on disconnect and replaces it on reconnect',async()=>{
+  const {calendarReader}=await import('../src/calendar.mjs');
+  let offline=false;
+  const read=calendarReader(async()=>{
+    if(offline) throw new TypeError('network down');
+    return Response.json({items:[]});
+  });
+  const config={id:'demo@example.com',key:'demo'};
+  const now=Date.now();
+  assert.deepEqual(await read(config,new Date(now)),{events:[]});
+  offline=true;
+  assert.deepEqual(await read(config,new Date(now+300000)),{events:[],stale:true});
+  offline=false;
+  assert.deepEqual(await read(config,new Date(now+360000)),{events:[]});
+  offline=true;
+  assert.ok((await read(config,new Date(now+90000000))).error);
+});
+
+test('RSS retries after a minute and clears the stale flag',async()=>{
+  let now=0,down=false;
+  const read=makeFeeds(async()=>{
+    if(down) throw new TypeError('no connection');
+    return new Response('<rss><channel><item><title>Test</title><link>https://habr.com/</link></item></channel></rss>');
+  },()=>{},()=>now);
+  const news=()=>read({},{news:true},'news');
+  const initial=await news();
+  now+=900000;
+  down=true;
+  assert.equal((await news())[0].stale,true);
+  down=false;
+  now+=60000;
+  assert.deepEqual(await news(),initial);
+});

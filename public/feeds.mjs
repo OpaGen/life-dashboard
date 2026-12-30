@@ -17,6 +17,7 @@ function renderNews(items) {
     row.append(node('div','note',new URL(item.url).hostname+' · '+stamp),link(item.url,item.title));
     return row;
   }));
+  if (items[0].stale) root.prepend(node('p','note','Нет связи с лентой. Показаны сохранённые новости.'));
 }
 function renderVideos(items) {
   const root=$('#videos-data');
@@ -79,6 +80,7 @@ function renderWeather(data) {
   const source=link('https://open-meteo.com/','Open-Meteo');
   const foot=node('p','note','Вероятность осадков · ');
   foot.append(source);
+  if (data.stale) foot.prepend('Сохранённый прогноз · ');
   weather.replaceChildren(node('strong','',city+' · '+condition(current.weather_code)+' · '+time(current.time)),node('div','weather-temp',temp(current.temperature_2m)),
     node('p','note','Ощущается как '+temp(current.apparent_temperature)+' · '+Math.round(current.wind_speed_10m)+' м/с'),strip,foot);
   const day=days.filter(d=>d.time<=now).at(-1) || days[0];

@@ -208,3 +208,4 @@ function tick(resume=false) {
 window.setInterval(tick,1000);
 document.addEventListener('visibilitychange',()=>tick(true));
 window.addEventListener('pageshow',event=>{if (event.persisted) tick(true);});
+window.addEventListener('online',()=>tick(true));

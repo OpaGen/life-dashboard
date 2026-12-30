@@ -62,6 +62,7 @@ export function mountAgenda() {
       }
     }
     list.replaceChildren(...(parts.length ? parts : [node('p','note','Нет событий за этот период.')]));
+    if (data.stale) list.prepend(node('p','note','Календарь недоступен. Показаны сохранённые события.'));
   }
   return value => {
     const next = new Date().toDateString() + JSON.stringify(value);

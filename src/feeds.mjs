@@ -30,11 +30,21 @@ export function makeFeeds(fetcher,remember=()=>{},clock=Date.now) {
         if (midnight>clock()) record.until=midnight;
         else record.until=clock()+15*60000;
       }
+      if (value?.stale) record.until=clock()+60000;
       record.last=value;
       record.at=clock();
       return value;
     }).catch(()=>{
       record.until=clock()+60000;
+      if (key.startsWith('weather:') && hit?.last?.hours.at(-1)?.time+3600>clock()/1000) {
+        record.last=hit.last;
+        return {...hit.last,stale:true};
+      }
+      if (key.startsWith('rss:') && hit?.last && clock()-hit.at<3600000) {
+        record.last=hit.last;
+        record.at=hit.at;
+        return hit.last.map(item=>({...item,stale:true}));
+      }
       if (key.startsWith('video:') && hit?.last && clock()-hit.at<86400000) {
         record.last=hit.last;
         record.at=hit.at;

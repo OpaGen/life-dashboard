@@ -49,7 +49,7 @@ async function getResponse(fetcher, url, options = {}, notFound) {
   try {
     response = await fetcher(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(8000) });
   } catch {
-    throw new Error('Сервис недоступен или не ответил вовремя.');
+    throw Object.assign(new Error('Сервис недоступен или не ответил вовремя.'), {networkFailure:true});
   }
   if (!response.ok) {
     if (response.status === 404 && notFound) throw new Error(notFound);
@@ -165,7 +165,7 @@ export async function collectChannels(channels, credentials, fetcher) {
         const stats = await implementation(channel, credentials[channel.platform], fetcher);
         return { key: channelKey(channel), stats };
       } catch (error) {
-        return { key: channelKey(channel), error: error.message };
+        return { key: channelKey(channel), error: error.message, networkFailure: Boolean(error.networkFailure) };
       }
     })));
   }

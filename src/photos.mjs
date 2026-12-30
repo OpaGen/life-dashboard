@@ -4,6 +4,8 @@ import {join, dirname, isAbsolute, resolve, extname} from 'node:path';
 import {homedir} from 'node:os';
 import {randomUUID} from 'node:crypto';
 
+// exifr caches options by object identity. Reuse one key across files and scans.
+const memoryTags = ['DateTimeOriginal','CreateDate'];
 const formats = new Map(Object.entries({'.jpg':'jpeg','.jpeg':'jpeg','.png':'png','.webp':'webp','.avif':'avif'}));
 
 function folderPath(value) {
@@ -110,7 +112,7 @@ async function findMemories(folder,now) {
       if (!stat.isFile() || stat.size>32*1024*1024) continue;
       const buffer=Buffer.alloc(Math.min(stat.size,128*1024));
       await file.read(buffer,0,buffer.length,0);
-      const tags=await exifr.parse(buffer,['DateTimeOriginal','CreateDate']).catch(()=>null);
+      const tags=await exifr.parse(buffer,memoryTags).catch(()=>null);
       const date=tags?.DateTimeOriginal ?? tags?.CreateDate ?? stat.mtime;
       if (date.getMonth()===now.getMonth() && date.getDate()===now.getDate() && date.getFullYear()<now.getFullYear())
         matches.set(path,date.getFullYear());

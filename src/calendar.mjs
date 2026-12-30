@@ -37,9 +37,18 @@ export function calendarReader(fetcher) {
     if (!config) return null;
     const day = now.toDateString();
     if (cached?.id === config.id && cached.key === config.key && cached.token === config.token && cached.day === day && now < cached.until) return cached.result;
+    const backup = cached?.id === config.id && cached.key === config.key && cached.token === config.token
+      && cached.last?.at > now.getTime()-86400000 ? cached.last : null;
     const entry = {...config, day, until: now.getTime() + 300000};
-    entry.result = load(config, now, fetcher).catch(error => {
+    entry.result = load(config, now, fetcher).then(result => {
+      entry.last = {at:now.getTime(),events:result.events};
+      return result;
+    }).catch(error => {
       entry.until = now.getTime() + 60000;
+      if (backup && (!error.status || error.status>=500)) {
+        entry.last = backup;
+        return {events:backup.events,stale:true};
+      }
       return {error: error.status === 404 && !config.key ? (config.token ? 'Секретная ссылка iCal недействительна. Замени её в настройках.' : 'Публичная лента недоступна. Проверь ID или вставь секретную ссылку iCal в настройках.')
         : error.status === 404 ? 'Календарь не найден. Проверь ID и публичный доступ.'
         : [400,401,403].includes(error.status) ? 'Проверь API-ключ, доступ к календарю и включение Google Calendar API.'

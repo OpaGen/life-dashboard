@@ -60,6 +60,10 @@ function counterValues(state, year) {
   return { ...emptyCounters, ...state.counters[year] };
 }
 
+function channelInterval(state) {
+  return Math.min(state.intervalMinutes, state.networkRetryMinutes ?? Infinity) * minute;
+}
+
 function dashboard(state, date, screen = false) {
   const visibility = readVisibility(screen ? state.screenVisibility : state.visibility, !screen);
   const counterYear = date.getFullYear();
@@ -82,7 +86,7 @@ function dashboard(state, date, screen = false) {
   }) : [];
   const lastRefreshAt = visibility.channels ? state.lastRefreshAt : null;
   const nextRefreshAt = visibility.channels && state.channels.length
-    ? new Date(lastRefreshAt ? Date.parse(lastRefreshAt) + state.intervalMinutes * minute : date.getTime()).toISOString()
+    ? new Date(lastRefreshAt ? Date.parse(lastRefreshAt) + channelInterval(state) : date.getTime()).toISOString()
     : null;
   const income = !screen || visibility.income ? state.income : null;
   return {
@@ -209,7 +213,7 @@ export function createDashboard({ dataPath, lan = false, port = 8787, now = () =
     const state = currentState(date);
     const lastRefresh = state.lastRefreshAt ? Date.parse(state.lastRefreshAt) : null;
     const refreshAt = state.channels.length && !activeRefresh
-      ? Math.max(refreshRetryAt, lastRefresh === null ? date.getTime() : lastRefresh + state.intervalMinutes * minute)
+      ? Math.max(refreshRetryAt, lastRefresh === null ? date.getTime() : lastRefresh + channelInterval(state))
       : Infinity;
     const retirements = Object.entries(state.snapshots)
       .filter(([key, stats]) => key.startsWith('youtube:') && stats.updatedAt)
@@ -230,7 +234,7 @@ export function createDashboard({ dataPath, lan = false, port = 8787, now = () =
   function dashboardSnapshot(state,date,screen=false) {
     if (started && !closing && !activeRefresh && state.channels.length &&
         date.getTime()>=refreshRetryAt && state.lastRefreshAt &&
-        date.getTime()>=Date.parse(state.lastRefreshAt)+state.intervalMinutes*minute) schedule();
+        date.getTime()>=Date.parse(state.lastRefreshAt)+channelInterval(state)) schedule();
     return response(200,dashboard(state,date,screen));
   }
 
@@ -245,6 +249,12 @@ export function createDashboard({ dataPath, lan = false, port = 8787, now = () =
       store.update((next) => {
         if (next.channelRevision !== previous.channelRevision) return;
         next.lastRefreshAt = stamp;
+        // Retry a disconnected host early without repeatedly polling healthy channels.
+        if (results.every(result => result.networkFailure)) {
+          next.networkRetryMinutes = Math.min(5, (next.networkRetryMinutes ?? 0.5) * 2);
+        } else {
+          delete next.networkRetryMinutes;
+        }
         for (const { key, stats, error } of results) {
           const previousStats = next.snapshots[key];
           const delta = field => stats[field] == null || previousStats?.[field] == null
@@ -372,6 +382,7 @@ export function createDashboard({ dataPath, lan = false, port = 8787, now = () =
           if (changed) {
             saved.channelRevision++;
             saved.lastRefreshAt = null;
+            delete saved.networkRetryMinutes;
           }
         });
         schedule();
